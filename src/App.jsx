@@ -26,10 +26,18 @@ function MainLayout() {
   )
 }
 
+function RouteSpinner() {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+      <span className="spinner" style={{ width: 36, height: 36 }} />
+    </div>
+  )
+}
+
 /* Redirect authenticated users away from /login and /register */
 function GuestRoute() {
   const { user, loading } = useAuth()
-  if (loading) return null
+  if (loading) return <RouteSpinner />
   if (user) return <Navigate to="/" replace />
   return <Outlet />
 }

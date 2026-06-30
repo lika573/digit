@@ -12,7 +12,15 @@ export default function RoleProtectedRoute({ allowedRoles, redirectTo = '/login'
     )
   }
 
-  if (!user || !profile) return <Navigate to={redirectTo} replace />
+  if (!user) return <Navigate to={redirectTo} replace />
+
+  if (!profile) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <span className="spinner" style={{ width: 36, height: 36 }} />
+      </div>
+    )
+  }
 
   if (allowedRoles && !allowedRoles.includes(profile.role)) {
     return <Navigate to="/" replace />

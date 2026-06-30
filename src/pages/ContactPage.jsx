@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { doc, updateDoc } from 'firebase/firestore'
+import { collection, doc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from '../context/AuthContext'
 import { SERVICE_CATEGORIES, PRIORITY_OPTIONS } from '../data/services'
@@ -8,6 +8,19 @@ import { createOrder } from '../services/orderService'
 import { uploadAttachment } from '../services/attachmentService'
 import TicketAttachmentPicker from '../components/TicketAttachmentPicker'
 import { Send, AlertCircle } from 'lucide-react'
+
+function formatSubmitError(err) {
+  if (err.code === 'permission-denied') {
+    return 'წვდომა აკრძალულია. დარწმუნდით, რომ თქვენი ანგარიში კლიენტის როლითაა.'
+  }
+  if (err.code === 'storage/unauthorized' || err.code === 'storage/unauthenticated') {
+    return 'ფაილის ატვირთვა ვერ მოხერხდა — საცავის წვდომა აკრძალულია.'
+  }
+  if (err.message === 'upload-timeout') {
+    return 'ფაილის ატვირთვა ძალიან ხანგრძლივად გრძელდება. შეამოწმეთ ინტერნეტი და სცადეთ ახლიდან.'
+  }
+  return 'შეკვეთის გაგზავნა ვერ მოხერხდა. სცადეთ ახლიდან.'
+}
 
 export default function ContactPage() {
   const { user, profile } = useAuth()
@@ -22,6 +35,7 @@ export default function ContactPage() {
   const [files, setFiles]     = useState([])
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress]   = useState(0)
+  const [statusText, setStatusText] = useState('')
   const [error, setError]         = useState('')
 
   function handleChange(e) {
@@ -44,35 +58,42 @@ export default function ContactPage() {
     if (!form.priority)  { setError('აირჩიეთ პრიორიტეტი.'); return }
 
     setUploading(true)
+    setStatusText('მოთხოვნის მომზადება...')
     try {
-      const orderId = await createOrder({
-        customerId:   user.uid,
-        customerName: profile.displayName,
-        title:        form.title,
-        category:     form.category,
-        priority:     form.priority,
-        description:  form.description,
-      })
+      const orderRef = doc(collection(db, 'orders'))
+      const orderId = orderRef.id
 
       const attachments = []
       for (let i = 0; i < files.length; i++) {
+        setStatusText(`ფაილის ატვირთვა (${i + 1}/${files.length})...`)
         const att = await uploadAttachment(orderId, files[i], pct => {
           setProgress(Math.round(((i / files.length) + pct / 100 / files.length) * 100))
         })
         attachments.push(att)
       }
 
-      if (attachments.length > 0) {
-        await updateDoc(doc(db, 'orders', orderId), { attachments })
-      }
+      setStatusText('მოთხოვნის შენახვა...')
+      setProgress(files.length > 0 ? 100 : 0)
+
+      await createOrder({
+        orderId,
+        customerId:   user.uid,
+        customerName: profile?.displayName || user.displayName || user.email,
+        title:        form.title,
+        category:     form.category,
+        priority:     form.priority,
+        description:  form.description,
+        attachments,
+      })
 
       navigate('/my-requests')
     } catch (err) {
       console.error(err)
-      setError('შეკვეთის გაგზავნა ვერ მოხერხდა. სცადეთ ახლიდან.')
+      setError(formatSubmitError(err))
     } finally {
       setUploading(false)
       setProgress(0)
+      setStatusText('')
     }
   }
 
@@ -189,7 +210,7 @@ export default function ContactPage() {
         {uploading && files.length > 0 && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-              <span>ფაილების ატვირთვა...</span>
+              <span>{statusText || 'ფაილების ატვირთვა...'}</span>
               <span>{progress}%</span>
             </div>
             <div style={{ height: 4, background: 'var(--bg-elevated)', borderRadius: 2 }}>

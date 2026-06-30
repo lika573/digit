@@ -21,13 +21,19 @@ export function AuthProvider({ children }) {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         setUser(firebaseUser)
-        const snap = await getDoc(doc(db, 'users', firebaseUser.uid))
-        setProfile(snap.exists() ? snap.data() : null)
+        setLoading(false)
+        try {
+          const snap = await getDoc(doc(db, 'users', firebaseUser.uid))
+          setProfile(snap.exists() ? snap.data() : null)
+        } catch (err) {
+          console.error('Failed to load user profile:', err)
+          setProfile(null)
+        }
       } else {
         setUser(null)
         setProfile(null)
+        setLoading(false)
       }
-      setLoading(false)
     })
     return unsub
   }, [])

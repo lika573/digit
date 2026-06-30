@@ -58,6 +58,10 @@ service cloud.firestore {
       // Approved developers can update status only
       allow update: if isManager()
         || (isAuth() && resource.data.customerId == request.auth.uid
+            && resource.data.status == 'new'
+            && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['attachments', 'updatedAt']))
+        || (isAuth() && resource.data.customerId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'quoteAccepted', 'updatedAt']))
         || (isApprovedDeveloper()

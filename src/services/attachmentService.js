@@ -5,6 +5,24 @@ import { storage, db } from '../firebase'
 const MAX_FILES  = 5
 const MAX_IMAGE  = 10 * 1024 * 1024   // 10 MB
 const MAX_VIDEO  = 50 * 1024 * 1024   // 50 MB
+const UPLOAD_TIMEOUT_MS = 60_000
+
+const EXT_CONTENT_TYPES = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  pdf: 'application/pdf',
+}
+
+function inferContentType(file) {
+  if (file.type) return file.type
+  const ext = file.name.split('.').pop()?.toLowerCase()
+  return EXT_CONTENT_TYPES[ext] || 'application/octet-stream'
+}
 
 export function validateFile(file) {
   if (file.type.startsWith('image/') && file.size > MAX_IMAGE) {
@@ -17,17 +35,41 @@ export function validateFile(file) {
 }
 
 export async function uploadAttachment(orderId, file, onProgress) {
+  const contentType = inferContentType(file)
   const storageRef = ref(storage, `order-attachments/${orderId}/${Date.now()}_${file.name}`)
+
   return new Promise((resolve, reject) => {
-    const task = uploadBytesResumable(storageRef, file)
+    const task = uploadBytesResumable(storageRef, file, { contentType })
+    let settled = false
+
+    const timeout = setTimeout(() => {
+      if (settled) return
+      settled = true
+      task.cancel()
+      reject(new Error('upload-timeout'))
+    }, UPLOAD_TIMEOUT_MS)
+
+    const fail = err => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      reject(err)
+    }
+
     task.on(
       'state_changed',
       snap => onProgress && onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100)),
-      reject,
+      fail,
       async () => {
-        const url = await getDownloadURL(task.snapshot.ref)
-        const attachment = { name: file.name, url, type: file.type, storagePath: storageRef.fullPath }
-        resolve(attachment)
+        try {
+          const url = await getDownloadURL(task.snapshot.ref)
+          if (settled) return
+          settled = true
+          clearTimeout(timeout)
+          resolve({ name: file.name, url, type: contentType, storagePath: storageRef.fullPath })
+        } catch (err) {
+          fail(err)
+        }
       },
     )
   })

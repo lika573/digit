@@ -18,7 +18,8 @@ export const auth    = getAuth(app)
 export const db      = getFirestore(app)
 export const storage = getStorage(app)
 
-if (import.meta.env.VITE_USE_EMULATORS === 'true') {
+// Only connect emulators during local dev — never in production builds
+if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true') {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
   connectStorageEmulator(storage, '127.0.0.1', 9199)

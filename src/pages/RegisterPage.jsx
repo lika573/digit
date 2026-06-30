@@ -81,8 +81,14 @@ export default function RegisterPage() {
     } catch (err) {
       if (err.code === 'auth/email-already-in-use') {
         setError('ეს ელ-ფოსტა უკვე გამოყენებულია.')
+      } else if (err.code === 'auth/operation-not-allowed') {
+        setError('Email/Password ავტორიზაცია არ არის ჩართული Firebase Console-ში.')
+      } else if (err.code === 'auth/weak-password') {
+        setError('პაროლი ძალიან სუსტია. მინიმუმ 6 სიმბოლო.')
+      } else if (err.code === 'auth/network-request-failed') {
+        setError('ინტერნეტ კავშირის პრობლემა. შეამოწმეთ კავშირი.')
       } else {
-        setError('რეგისტრაცია ვერ მოხერხდა. სცადეთ ახლიდან.')
+        setError(`შეცდომა: ${err.code || err.message}`)
       }
     } finally {
       setLoading(false)

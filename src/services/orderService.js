@@ -1,6 +1,6 @@
 import {
-  collection, addDoc, query, where, orderBy, onSnapshot,
-  doc, updateDoc, serverTimestamp, getDocs,
+  collection, query, where, orderBy, onSnapshot,
+  doc, setDoc, updateDoc, serverTimestamp, getDocs,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { ORDER_STATUS } from '../data/services'
@@ -28,8 +28,9 @@ export function subscribeToDeveloperOrders(developerId, callback) {
   return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
 }
 
-export async function createOrder({ customerId, customerName, title, category, priority, description }) {
-  const ref = await addDoc(collection(db, 'orders'), {
+export async function createOrder({ orderId, customerId, customerName, title, category, priority, description, attachments = [] }) {
+  const orderRef = orderId ? doc(db, 'orders', orderId) : doc(collection(db, 'orders'))
+  await setDoc(orderRef, {
     customerId,
     customerName,
     title,
@@ -39,14 +40,14 @@ export async function createOrder({ customerId, customerName, title, category, p
     status: ORDER_STATUS.NEW,
     paymentStatus: 'unpaid',
     payoutStatus: 'pending',
-    attachments: [],
+    attachments,
     offeredPrice: null,
     assignedDeveloperId: null,
     assignedDeveloperName: null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   })
-  return ref.id
+  return orderRef.id
 }
 
 export async function offerPrice(orderId, price) {
